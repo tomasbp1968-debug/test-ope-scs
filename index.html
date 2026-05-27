@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>OPE AUXILIAR ADMINISTRATIVO SCS</title>
+
+<style>
+body {
+    font-family: Arial;
+    background:#f0f2f5;
+    margin:0;
+    padding:20px;
+}
+
+.container {
+    max-width:1000px;
+    margin:auto;
+    background:white;
+    padding:20px;
+    border-radius:12px;
+}
+
+.question {
+    border:1px solid #ddd;
+    padding:15px;
+    margin-bottom:20px;
+    border-radius:10px;
+}
+
+.correct {
+    background:#d4edda;
+}
+
+.incorrect {
+    background:#f8d7da;
+}
+
+button {
+    padding:10px 20px;
+    margin:10px 5px;
+    cursor:pointer;
+}
+
+.timer {
+    font-size:20px;
+    font-weight:bold;
+    color:#b71c1c;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>OPE AUXILIAR ADMINISTRATIVO SCS</h1>
+
+<button onclick="generateExam()">Nuevo examen</button>
+<button onclick="correctExam()">Corregir</button>
+
+<div class="timer" id="timer">00:00</div>
+
+<div id="exam"></div>
+
+<div id="results"></div>
+
+</div>
+
+<script>
+
+// 1. Declaramos la variable vacía para las 300 preguntas
+let QUESTIONS = [];
+let currentExam = [];
+let seconds = 0;
+let timer = null;
+
+// 2. Nueva función para cargar el JSON externo antes de empezar
+async function loadQuestions() {
+    try {
+        const response = await fetch('preguntas.json');
+        if (!response.ok) {
+            throw new Error('No se pudo cargar el archivo preguntas.json');
+        }
+        QUESTIONS = await response.json();
+        console.log(`Éxito: ${QUESTIONS.length} preguntas cargadas.`);
+        
+        // Una vez cargadas, generamos el primer examen automáticamente
+        generateExam();
+    } catch (error) {
+        document.getElementById("exam").innerHTML = `
+            <p style="color:red; font-weight:bold;">
+                Error al cargar las preguntas. Recuerda que debes usar un servidor local (como Live Server en VS Code) para que el navegador permita leer el archivo JSON.
+            </p>`;
+        console.error(error);
+    }
+}
+
+function shuffle(array) {
+    for(let i=array.length-1;i>0;i--) {
+        const j=Math.floor(Math.random()*(i+1));
+        [array[i],array[j]]=[array[j],array[i]];
+    }
+    return array;
+}
+
+function startTimer() {
+    clearInterval(timer);
+    seconds = 0;
+    timer = setInterval(()=>{
+        seconds++;
+        const mins = String(Math.floor(seconds/60)).padStart(2,'0');
+        const secs = String(seconds%60).padStart(2,'0');
+        document.getElementById("timer").innerText = `${mins}:${secs}`;
+    },1000);
+}
+
+function generateExam() {
+    // Si todavía no han cargado las preguntas del JSON, no hacemos nada
+    if (QUESTIONS.length === 0) return;
+
+    startTimer();
+    document.getElementById("results").innerHTML = "";
+
+    // Clonamos profundamente para evitar que mezclar las opciones altere el JSON original
+    currentExam = shuffle(QUESTIONS.map(q => JSON.parse(JSON.stringify(q))));
+
+    const examDiv = document.getElementById("exam");
+    examDiv.innerHTML = "";
+
+    currentExam.forEach((q, index)=>{
+        const div = document.createElement("div");
+        div.className = "question";
+
+        const mixed = shuffle(Object.entries(q.options));
+        q.mixed = mixed;
+
+        let html = `<h3>${index+1}. ${q.question}</h3>`;
+
+        mixed.forEach(([key, val])=>{
+            html += `
+            <label style="display: block; margin-bottom: 8px; cursor: pointer;">
+                <input type="radio" name="q${index}" value="${key}">
+                ${key}) ${val}
+            </label>
+            `;
+        });
+
+        div.innerHTML = html;
+        examDiv.appendChild(div);
+    });
+}
+
+function correctExam() {
+    clearInterval(timer);
+    let ok = 0;
+    let fail = 0;
+    const blocks = document.querySelectorAll(".question");
+
+    currentExam.forEach((q, index)=>{
+        const selected = document.querySelector(`input[name="q${index}"]:checked`);
+
+        if(selected && selected.value === q.correct) {
+            ok++;
+            blocks[index].classList.add("correct");
+        } else {
+            fail++;
+            blocks[index].classList.add("incorrect");
+            
+            // Corrección visual: Marcamos en negrita cuál era la respuesta correcta real
+            const labels = blocks[index].querySelectorAll("label");
+            labels.forEach(label => {
+                const input = label.querySelector("input");
+                if (input && input.value === q.correct) {
+                    label.style.fontWeight = "bold";
+                    label.style.color = "green";
+                }
+            });
+        }
+    });
+
+    const total = currentExam.length;
+    const note = ((ok/total)*10).toFixed(2);
+
+    document.getElementById("results").innerHTML = `
+        <h2>Resultado</h2>
+        <p><strong>Aciertos:</strong> ${ok}</p>
+        <p><strong>Fallos:</strong> ${fail}</p>
+        <p><strong>Nota:</strong> ${note} / 10</p>
+    `;
+    
+    // Desplazar la pantalla suavemente hacia arriba para ver la nota
+    window.scrollTo({top: 0, behavior: 'smooth'});
+}
+
+// 3. Al cargar la página, llamamos a la función de carga de datos
+window.onload = loadQuestions;
+
+</script>
+
+</body>
+</html>
